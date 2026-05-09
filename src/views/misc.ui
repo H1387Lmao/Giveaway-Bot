@@ -1,0 +1,43 @@
+from uicord import *
+import uicord
+
+@stats(user){
+	bot = uicord.state.bot
+
+	info = bot.get_user_info(user.id)
+
+	daily = info["messages"]
+	weekly = info["weekly_messages"]
+	monthly = info["monthly_messages"]
+
+	res = View(
+		Container(
+			Section(
+				Text(f"## {user.display_name}!"),
+				Grid(
+					cols: 2,
+					texts: [
+						GridItem(
+							emoji: "Daily:sun:",
+							text: f"{daily}"
+						),
+						GridItem(
+							emoji: "Weekly:hourglass:",
+							text: f"{weekly}"
+						),
+						GridItem(
+							emoji: "Monthly :calendar:",
+							text: f"{monthly}"
+						)
+					],
+					gid: "info_grid"
+				).build(),
+				accessory: Thumbnail(
+					url: "https://media1.tenor.com/m/xmkC_WJf22gAAAAd/tada-bot-giveaway.gif"
+				)
+			)
+		)
+	)
+
+	-> res
+}

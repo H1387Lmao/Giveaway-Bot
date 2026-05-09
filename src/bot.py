@@ -14,7 +14,7 @@ class Bot(bridge.Bot):
         intents.message_content = True
 
         super().__init__(
-            command_prefix="gw!",
+            command_prefix="g.",
             intents=intents
         )
 
@@ -113,6 +113,28 @@ class Bot(bridge.Bot):
         self.flush_db()
 
         return giveaway_id
+
+    def get_user_info(self, id):
+        user_db = self.db.setdefault(str(id), {})
+        return user_db.setdefault("stats", {
+            "messages": 0,
+            "weekly_messages": 0,
+            "monthly_messages": 0
+        })
+    async def on_message(self, message):
+        if message.author.bot:
+            return
+
+        stats = self.get_user_info(message.author.id)
+
+        stats['messages'] += 1
+        stats['weekly_messages'] += 1
+        stats['monthly_messages'] += 1
+
+        self.flush_db()
+
+        await self.process_commands(message)
+
     async def gw_join(self, i, gid):
         active = self.db.setdefault("active_giveaways", {})
         if str(gid) not in active:
@@ -147,7 +169,8 @@ class Bot(bridge.Bot):
 
         if i.user.id != owner:
             return await i.respond("You are not the owner of this giveaway event!") 
-
+        if int(time.time())<gw['deadline']:
+            return await i.respond("The giveaway event hasn't ended yet!") 
         winner = await self._end_giveaway(gw, gwid)
         await i.respond(f"Rerolled successfully!\nThe new winner is <@{winner}>")
     async def gw_comp(self, i, gwid, winner):

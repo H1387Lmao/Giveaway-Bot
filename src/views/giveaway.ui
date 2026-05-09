@@ -29,7 +29,7 @@ import time
 				],
 				gid: "GiveawayInfo"
 			).build(),
-			Text(f"\n>>> **Prize** `{prize}`"),
+			Text(f"\n## **Prize** `{prize}`"),
 			Separator(),
 			Text(f"-# Giveaway ID: {gwid}")
 		),
