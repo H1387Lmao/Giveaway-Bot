@@ -1,0 +1,183 @@
+from uicord import *
+import uicord
+import discord
+from discord.ext import bridge, tasks
+import re
+import json
+from pathlib import Path
+import random, time
+
+class Bot(bridge.Bot):
+    def __init__(self):
+        intents = discord.Intents.default()
+        intents.members = True
+        intents.message_content = True
+
+        super().__init__(
+            command_prefix="gw!",
+            intents=intents
+        )
+
+        self.db_path = Path("./database.json") 
+        self.db = json.loads(
+            self.db_path.read_text() if self.db_path.exists() else '{}'
+        )
+    async def on_ready(self):
+        print('logged as ', self.user)
+        self.end_gws.start()
+    def parse_time(self, timestr):
+        time_units = {
+            "s": 1,
+            "m": 60,
+            "h": 3600,
+            "d": 86400
+        }
+        match = re.fullmatch(r"(\d+)([smhd])", timestr)
+        if not match:
+            return None
+        amount, unit = match.groups()
+        return int(amount)*time_units[unit]
+    async def on_interaction(self, i):
+        await uicord.ui_interaction(i)
+        await self.process_application_commands(i)
+
+    @tasks.loop(seconds=5)
+    async def end_gws(self):
+        gws = list(self.db.setdefault("active_giveaways", {}).items())
+        for gwid, gw in gws:
+            duration = gw['deadline']
+            if duration <= int(time.time()):
+                await self._end_giveaway(gw, gwid)
+        return
+
+    @end_gws.before_loop
+    async def before_status_loop(self):
+        await self.wait_until_ready()
+
+    async def _end_giveaway(self, gw, gwid):
+        owner = gw['owner']
+        prize = gw['prize']
+        whitelist = gw['whitelist']
+        blacklist = gw['blacklist']
+        participants = gw['participants']
+        msg_id = gw['msg_id']
+        chl_id = gw['chl_id']
+
+        picked = None
+        random.shuffle(participants)
+        for picked in participants:
+            if whitelist and picked not in whitelist:
+                continue
+            if picked not in blacklist:
+                break
+        else:
+            if participants:
+                picked=random.choice(participants)
+
+        channel = self.get_channel(chl_id)
+        message = await channel.fetch_message(msg_id)
+
+        await message.edit(
+            view=uicord.state.uis['giveaway'].ended_gw(
+                gwid, gw, picked, 
+                (
+                    f"\nCongrats <@{picked}> for winning `{prize}`" if picked else f"\nNobody won the `{prize}`!"
+                ),
+                not bool(picked)
+            )
+        )
+        return picked
+        
+    def flush_db(self):
+        with open(self.db_path, "w") as f:
+            json.dump(self.db, f)
+
+    def create_giveaway(self,
+        owner, duration, 
+        prize, whitelist, blacklist,
+        participants, msg_id, chl_id, gid
+    ):
+        giveaway_id = gid or random.randint(0, 999999999999999)
+
+        active = self.db.setdefault("active_giveaways", {})
+        gw = active.setdefault(str(giveaway_id), {})
+        gw['owner'] = owner
+        gw['deadline'] = duration
+        gw['prize'] = prize
+        gw['whitelist'] = [m.id if not isinstance(m, int) else m for m in whitelist] if whitelist else []
+        gw['blacklist'] = [m.id if not isinstance(m, int) else m for m in blacklist] if blacklist else []
+        gw['participants'] = participants
+        gw['msg_id'] = msg_id
+        gw['chl_id'] = chl_id
+
+        self.flush_db()
+
+        return giveaway_id
+    async def gw_join(self, i, gid):
+        active = self.db.setdefault("active_giveaways", {})
+        if str(gid) not in active:
+            return await i.respond("This giveaway already ended or doesnt exists!", ephemeral=True)
+
+        gw = active[str(gid)]
+        owner = gw['owner']
+        duration = gw['deadline']
+        prize = gw['prize']
+        whitelist = gw['whitelist']
+        blacklist = gw['blacklist']
+        participants = gw['participants']
+        msg_id = gw['msg_id']
+        chl_id = gw['chl_id']
+
+        if i.user.id in participants:
+            return await i.respond("You already joined this giveaway!", ephemeral=True)
+
+        participants.append(i.user.id)
+        await i.response.edit_message(
+            view=uicord.state.uis['giveaway'].main(
+                owner, duration, prize, whitelist, blacklist, participants, msg_id, chl_id, gid
+            )
+        )
+    async def gw_reroll(self, i, gwid):
+        active = self.db.setdefault("active_giveaways", {})
+        if str(gwid) not in active:
+            return await i.respond("This giveaway doesnt exist!")
+        gw = active.setdefault(str(gwid), {})
+
+        owner = gw['owner']
+
+        if i.user.id != owner:
+            return await i.respond("You are not the owner of this giveaway event!") 
+
+        winner = await self._end_giveaway(gw, gwid)
+        await i.respond(f"Rerolled successfully!\nThe new winner is <@{winner}>")
+    async def gw_comp(self, i, gwid, winner):
+        active = self.db.setdefault("active_giveaways", {})
+        gw = active.setdefault(str(gwid), {})
+
+        owner = gw['owner']
+
+        if i.user.id != owner:
+            return await i.respond("You are not the owner of this giveaway event!") 
+        duration = gw['deadline']
+        prize = gw['prize']
+        whitelist = gw['whitelist']
+        blacklist = gw['blacklist']
+        participants = gw['participants']
+        msg_id = gw['msg_id']
+        chl_id = gw['chl_id']
+
+        channel = self.get_channel(chl_id)
+        message = await channel.fetch_message(msg_id)
+
+        await message.edit(
+            view=uicord.state.uis['giveaway'].ended_gw(
+                gwid, gw, winner, (
+                    f"\nCongrats <@{winner}> for winning `{prize}`" if winner else "\nNobody won the `{prize}`!"
+                ), True
+            )
+        )
+
+        await i.respond("Marked as complete!", ephemeral=True)
+
+        del active[gwid]
+        self.flush_db()

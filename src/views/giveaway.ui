@@ -1,0 +1,114 @@
+import uicord
+from uicord import *
+import time
+
+@main(owner_id, deadline, prize, whitelist, blacklist, participants, msg_id, chl_id, gwid=None){
+	gwid = uicord.state.bot.create_giveaway(
+		owner_id, deadline, prize, whitelist, blacklist, participants, msg_id, chl_id, gwid
+	)
+
+	res = View(
+		Container(
+			Section(
+				Text(f"# Giveaway from <@{owner_id}>!"),
+				accessory: Thumbnail(
+					url: "https://media1.tenor.com/m/xmkC_WJf22gAAAAd/tada-bot-giveaway.gif"
+				)
+			),
+			Separator(),
+			Grid(
+				texts: [
+					GridItem(
+						emoji: "**Ends**",
+						text: f" `<t:{deadline}:R>` "
+					),
+					GridItem(
+						emoji: "**Participants**",
+						text: f"{len(participants)}"
+					)
+				],
+				gid: "GiveawayInfo"
+			).build(),
+			Text(f"\n>>> **Prize** `{prize}`"),
+			Separator(),
+			Text(f"-# Giveaway ID: {gwid}")
+		),
+		Container(
+			ActionRow(
+				Button(
+					"Join Giveaway",
+					id: uicord.serialize(
+						"giveaway_join",
+						gwid
+					),
+					gid: "join_button"
+				)
+			)
+		)
+	)
+
+	-> res
+}
+
+@ended_gw(gwid, gw, winner, winner_text, disabled=False){
+    owner = gw["owner"]
+    duration = gw["deadline"]
+    prize = gw["prize"]
+    whitelist = gw["whitelist"]
+    blacklist = gw["blacklist"]
+    participants = gw["participants"]
+    msg_id = gw["msg_id"]
+    chl_id = gw["chl_id"]
+
+	res = View(
+		Container(
+			Section(
+				Text(f"# Giveaway from <@{owner}>!"),
+				accessory: Thumbnail(
+					url: "https://media1.tenor.com/m/xmkC_WJf22gAAAAd/tada-bot-giveaway.gif"
+				)
+			),
+			Separator(),
+			Grid(
+				texts: [
+					GridItem(
+						emoji: "**Ended**",
+						text: f" ` ` "
+					),
+					GridItem(
+						emoji: "**Participants**",
+						text: f"{len(participants)}"
+					)
+				],
+				gid: "GiveawayInfo"
+			).build(),
+			Text(winner_text),
+			Separator(),
+			Text(f"-# Giveaway ID: {gwid}\nuse `/reroll {gwid}` to reroll the winner.")
+		),
+		Container(
+			ActionRow(
+				Button(
+					"Mark as complete",
+					id: uicord.serialize(
+						"complete_gw",
+						gwid, winner
+					),
+					disabled: disabled
+				)
+			)
+		)
+	)
+
+	-> res
+}
+
+@async gw_join(i, gwid){
+	await uicord.state.bot.gw_join(i, gwid)
+}
+@async gw_comp(i, gwid, winner){
+	await uicord.state.bot.gw_comp(i, gwid, winner)
+}
+
+uicord.state.interactions["giveaway_join"] = gw_join
+uicord.state.interactions["complete_gw"] = gw_comp
