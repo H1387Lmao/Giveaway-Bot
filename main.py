@@ -8,8 +8,16 @@ import discord
 from src.bot import *
 
 load_dotenv()
+
 bot = Bot()
 state.bot=bot
+
+WHITELISTS = map(int, (
+		os.getenv("WHITELISTS") or ""
+	)
+.split(','))
+
+bot.WHITELISTS = WHITELISTS
 
 # __________________________________________________________________________
 
@@ -19,7 +27,7 @@ uil.load_uis("src/views")
 	name='startgw',
 	description="Host a new giveaway"
 )
-async def startgw(ctx, duration: bridge.BridgeOption(  # pyright: ignore[reportInvalidTypeForm, reportUnknownParameterType]
+async def startgw(ctx: bridge.BridgeContext, duration: bridge.BridgeOption(  # pyright: ignore[reportInvalidTypeForm, reportUnknownParameterType]
 	str,
 	description="Duration of giveaway (eg. 1d)",
 	required=True
@@ -28,6 +36,13 @@ async def startgw(ctx, duration: bridge.BridgeOption(  # pyright: ignore[reportI
 	description="Prize the winner can win",
 	required=True
 )):
+	if not bot.check_guild(ctx): return print('not a whitelisted id', ctx.guild.id, bot.WHITELISTS)
+	guild_info = bot.get_guild_info(ctx.guild.id)
+
+	allowed_hosts = guild_info['settings'].get("gh_host_roles", [])
+
+	if not any(role.id in allowed_hosts for role in ctx.author.roles):
+		return await ctx.respond("You cannot host giveaways with your current roles")
 
 	_duration = bot.parse_time(duration)
 
@@ -51,17 +66,34 @@ async def reroll(ctx, giveaway_id: bridge.BridgeOption(
 	description="Giveaway ID",
 	required=True
 )):
+	if not bot.check_guild(ctx): return
 	await bot.gw_reroll(ctx, giveaway_id)
 
-@bot.command(
-	name="msg",
-	aliases=['m', 'messages'],
+@bot.bridge_command(
+	name="messages",
+	aliases=['m', 'msg'],
 	description="Message statistics for a user."
 )
 async def get_stats(ctx):
+	if not bot.check_guild(ctx): return
 	await ctx.respond(
 		view=uicord.state.uis['misc'].stats(
 			ctx.author
+		)
+	)
+
+@bot.bridge_command(
+	name="setup",
+	aliases=["config", "configure"],
+	description="Configure settings for a server"
+)
+async def setup(ctx):
+	if not bot.check_guild(ctx): return
+	if ctx.author != ctx.guild.owner:
+		return await ctx.respond("You cant use this command", ephemeral=True)
+	await ctx.respond(
+		view=uicord.state.uis['misc'].config(
+			ctx
 		)
 	)
 

@@ -39,11 +39,11 @@ import time
 	)
 	white_listed::interact(i) => {
 		member_names = white_listed.values
-		await i.respond(f"Whitelist: {', '.join(map(lambda m: m.display_name, member_names))}", ephemeral:True)
+		await i.respond(f"Whitelist: {', '.join(map(lambda m: m.mention, member_names))}", ephemeral:True)
 	}
 	black_listed::interact(i) => {
 		member_names = black_listed.values
-		await i.respond(f"Blacklist: {', '.join(map(lambda m: m.display_name, member_names))}", ephemeral:True)
+		await i.respond(f"Blacklist: {', '.join(map(lambda m: m.mention, member_names))}", ephemeral:True)
 	}
 
 	gw_button::interact(ctx) => {

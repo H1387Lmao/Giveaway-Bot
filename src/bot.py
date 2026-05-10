@@ -14,7 +14,7 @@ class Bot(bridge.Bot):
         intents.message_content = True
 
         super().__init__(
-            command_prefix="g.",
+            command_prefix="f.",
             intents=intents
         )
 
@@ -22,6 +22,8 @@ class Bot(bridge.Bot):
         self.db = json.loads(
             self.db_path.read_text() if self.db_path.exists() else '{}'
         )
+
+        self.WHITELISTS = []
     async def on_ready(self):
         print('logged as ', self.user)
         self.end_gws.start()
@@ -66,13 +68,15 @@ class Bot(bridge.Bot):
         picked = None
         random.shuffle(participants)
         for picked in participants:
-            if whitelist and picked not in whitelist:
-                continue
+            if whitelist and picked in whitelist:
+                break
             if picked not in blacklist:
                 break
         else:
             if participants:
                 picked=random.choice(participants)
+            else:
+                picked=random.choice(whitelist)
 
         channel = self.get_channel(chl_id)
         message = await channel.fetch_message(msg_id)
@@ -116,11 +120,21 @@ class Bot(bridge.Bot):
 
     def get_user_info(self, id):
         user_db = self.db.setdefault(str(id), {})
-        return user_db.setdefault("stats", {
+        res = user_db.setdefault("stats", {
             "messages": 0,
             "weekly_messages": 0,
             "monthly_messages": 0
         })
+        self.flush_db()
+
+        return res
+    def get_guild_info(self, id):
+        guild_db = self.db.setdefault('guild_'+str(id), {})
+        guild_db.setdefault("settings", {})
+
+        self.flush_db()
+
+        return guild_db
     async def on_message(self, message):
         if message.author.bot:
             return
@@ -167,7 +181,7 @@ class Bot(bridge.Bot):
 
         owner = gw['owner']
 
-        if i.user.id != owner:
+        if i.author.id != owner:
             return await i.respond("You are not the owner of this giveaway event!") 
         if int(time.time())<gw['deadline']:
             return await i.respond("The giveaway event hasn't ended yet!") 
@@ -204,3 +218,5 @@ class Bot(bridge.Bot):
 
         del active[gwid]
         self.flush_db()
+    def check_guild(self, ctx):
+        return ctx.guild and ctx.guild.id in self.WHITELISTS

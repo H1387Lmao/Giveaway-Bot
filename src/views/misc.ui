@@ -1,5 +1,6 @@
 from uicord import *
 import uicord
+import discord
 
 @stats(user){
 	bot = uicord.state.bot
@@ -33,11 +34,64 @@ import uicord
 					gid: "info_grid"
 				).build(),
 				accessory: Thumbnail(
-					url: "https://media1.tenor.com/m/xmkC_WJf22gAAAAd/tada-bot-giveaway.gif"
+					url: bot.user.avatar.url
 				)
 			)
 		)
 	)
+
+	-> res
+}
+
+@config(ctx){
+	bot = uicord.state.bot
+	guild_info = bot.get_guild_info(ctx.guild.id)
+
+	settings = guild_info["settings"]
+
+	res = View(
+		Container(
+			Text("# Select Allowed Giveaway Host Roles"),
+			ActionRow(
+				Choices(
+					type: discord.ComponentType.role_select,
+					placeholder: "Select members to whitelist",
+					min_values: 1,
+					max_values: 25,
+					gid: "gh_host_roles"
+				)
+			),
+			ActionRow(
+				Button(
+					"Apply Setting",
+					color: Colors.Green,
+					gid: "gh_host_roles_apply"
+				)
+			)
+		)
+	)
+
+	@get_id(item){
+		-> item.id
+	}
+
+	gh_host_roles_apply::interact(i) => {
+		settings.setdefault("gh_host_roles", list(map(
+			get_id,
+			gh_host_roles.values
+		)))
+
+		await i.response.edit_message(
+			view: View(Text("Applied Successfully"))
+		)
+	}
+
+	gh_host_roles::interact(i) => {
+		await i.respond(
+			f"Selected: {', '.join(map(lambda m: m.mention, gh_host_roles.values))}",
+			ephemeral: True
+		)
+	}
 
 	-> res
 }
