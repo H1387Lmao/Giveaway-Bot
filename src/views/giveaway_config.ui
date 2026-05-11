@@ -1,13 +1,15 @@
 from uicord import *
 import discord
 import time
+import re
 
 @config_gw(duration, prize){
 	deadline = int(time.time())+duration
 	res = View(
 		Container(
-			Text(f"## Deadline **(approx.)**\n-# <t:{deadline}:R>"),
-			Text(f"## Prize\n-# {prize}"),
+			Text(f"### **{prize}**"),
+			Text(f"Ends: <t:{deadline}:R> (<t:{deadline}:F>)"),
+			
 			ActionRow(
 				Choices(
 					type: discord.ComponentType.user_select,
@@ -24,6 +26,27 @@ import time
 					min_values: 1,
 					max_values: 25,
 					gid: "black_listed"
+				)
+			),
+			ActionRow(
+				Choices(
+					type: discord.ComponentType.string_select,
+					options: [
+						Choice(
+							label: "10 Messages",
+							value: "10"
+						),
+						Choice(
+							label: "50 Messages",
+							value: "50"
+						),
+						Choice(
+							label: "100 Messages",
+							value: "100"
+						)
+					],
+					placeholder: "Optional Daily Message Requirement",
+					gid: "daily_requirement"
 				)
 			)
 		),
@@ -63,7 +86,8 @@ import time
 				blacks,
 				[],
 				msg.id,
-				ctx.channel.id
+				ctx.channel.id,
+				int(daily_requirement.values[0])
 			)
 		)
 	}

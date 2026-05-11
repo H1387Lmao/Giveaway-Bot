@@ -6,6 +6,9 @@ __pycache__/
 # C extensions
 *.so
 
+database.json
+# lmao forgot to gitignore the json file
+
 # Distribution / packaging
 .Python
 build/

@@ -2,35 +2,28 @@ import uicord
 from uicord import *
 import time
 
-@main(owner_id, deadline, prize, whitelist, blacklist, participants, msg_id, chl_id, gwid=None){
+@main(owner_id, deadline, prize, whitelist, blacklist, participants, msg_id, chl_id, gwid=None,msg_req=0){
 	gwid = uicord.state.bot.create_giveaway(
-		owner_id, deadline, prize, whitelist, blacklist, participants, msg_id, chl_id, gwid
+		owner_id, deadline, prize, whitelist, blacklist, participants, msg_id, chl_id, gwid, msg_req
 	)
 
 	res = View(
-		Container(
-			Section(
-				Text(f"# Giveaway from <@{owner_id}>!"),
-				Text(f"\n## {prize}"),
-				accessory: Thumbnail(
-					url: "https://media1.tenor.com/m/xmkC_WJf22gAAAAd/tada-bot-giveaway.gif"
-				)
-			),
-			Separator(),
-			Text(f"**Ends**\n<t:{deadline}:R>\n**Participants**\n{len(participants)}"),
-			Separator(),
-			Text(f"-# Giveaway ID: {gwid}")
-		),
-		Container(
-			ActionRow(
-				Button(
-					"Join Giveaway",
-					id: uicord.serialize(
-						"giveaway_join",
-						gwid
-					),
-					gid: "join_button"
-				)
+		Text(f"## **{prize}**"),
+		Text(f" Hosted: <@{owner_id}>!"),
+		Separator(),
+		Text(f" Ends: <t:{deadline}:R> (<t:{deadline}:F>)"),
+		Text(f"### Press join below to participate:tada:"),
+		Separator(),
+		Text(f"-# Giveaway ID: {gwid}"),
+
+		ActionRow(
+			Button(
+				f"Join Giveaway | {len(participants)}",
+				id: uicord.serialize(
+					"giveaway_join",
+					gwid
+				),
+				gid: "join_button"
 			)
 		)
 	)
@@ -49,29 +42,22 @@ import time
     chl_id = gw["chl_id"]
 
 	res = View(
-		Container(
-			Section(
-				Text(f"# Giveaway from <@{owner}>!"),
-				Text(winner_text),
-				accessory: Thumbnail(
-					url: "https://media1.tenor.com/m/xmkC_WJf22gAAAAd/tada-bot-giveaway.gif"
-				)
-			),
-			Separator(),
-			Text(f"**Ended**\n**Participants**\n{len(participants)}"),
-			Separator(),
-			Text(f"-# Giveaway ID: {gwid}\nuse `/reroll {gwid}` to reroll the winner.")
-		),
-		Container(
-			ActionRow(
-				Button(
-					"Mark as complete",
-					id: uicord.serialize(
-						"complete_gw",
-						gwid, winner
-					),
-					disabled: disabled
-				)
+		Text(f"## **{prize}**"),
+		Text(f" Hosted: <@{owner}>!"),
+		Text(winner_text),
+		Separator(),
+		Text(f"* **Participants** {len(participants)}"),
+		Separator(),
+		Text(f"-# Giveaway ID: {gwid}\nuse `/reroll {gwid}` to reroll the winner."),
+
+		ActionRow(
+			Button(
+				"Mark as complete",
+				id: uicord.serialize(
+					"complete_gw",
+					gwid, winner
+				),
+				disabled: disabled
 			)
 		)
 	)

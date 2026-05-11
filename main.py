@@ -12,10 +12,10 @@ load_dotenv()
 bot = Bot()
 state.bot=bot
 
-WHITELISTS = map(int, (
+WHITELISTS = list(map(int, (
 		os.getenv("WHITELISTS") or ""
 	)
-.split(','))
+.split(',')))
 
 bot.WHITELISTS = WHITELISTS
 
@@ -42,7 +42,7 @@ async def startgw(ctx: bridge.BridgeContext, duration: bridge.BridgeOption(  # p
 	allowed_hosts = guild_info['settings'].get("gh_host_roles", [])
 
 	if not any(role.id in allowed_hosts for role in ctx.author.roles):
-		return await ctx.respond("You cannot host giveaways with your current roles")
+		return await ctx.respond("You cannot host giveaways with your current roles", ephemeral=True)
 
 	_duration = bot.parse_time(duration)
 

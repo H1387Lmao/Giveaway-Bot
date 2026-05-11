@@ -66,17 +66,19 @@ class Bot(bridge.Bot):
         chl_id = gw['chl_id']
 
         picked = None
-        random.shuffle(participants)
-        for picked in participants:
-            if whitelist and picked in whitelist:
+        if whitelist:
+            picked = random.choice(whitelist)
+        elif participants:
+            random.shuffle(participants)
+            for picked in participants:
+                if picked in blacklist:
+                    continue
                 break
-            if picked not in blacklist:
-                break
-        else:
-            if participants:
-                picked=random.choice(participants)
             else:
-                picked=random.choice(whitelist)
+                picked=random.choice(participants)
+
+        else:
+            picked=None
 
         channel = self.get_channel(chl_id)
         message = await channel.fetch_message(msg_id)
@@ -99,7 +101,8 @@ class Bot(bridge.Bot):
     def create_giveaway(self,
         owner, duration, 
         prize, whitelist, blacklist,
-        participants, msg_id, chl_id, gid
+        participants, msg_id, chl_id, msg_req,
+        gid
     ):
         giveaway_id = gid or random.randint(0, 999999999999999)
 
@@ -113,6 +116,7 @@ class Bot(bridge.Bot):
         gw['participants'] = participants
         gw['msg_id'] = msg_id
         gw['chl_id'] = chl_id
+        gw['msg_req'] = msg_req
 
         self.flush_db()
 
@@ -122,6 +126,7 @@ class Bot(bridge.Bot):
         user_db = self.db.setdefault(str(id), {})
         res = user_db.setdefault("stats", {
             "messages": 0,
+            "daily_messages": 0,
             "weekly_messages": 0,
             "monthly_messages": 0
         })
@@ -142,6 +147,7 @@ class Bot(bridge.Bot):
         stats = self.get_user_info(message.author.id)
 
         stats['messages'] += 1
+        stats['daily_messages'] += 1
         stats['weekly_messages'] += 1
         stats['monthly_messages'] += 1
 
@@ -163,10 +169,12 @@ class Bot(bridge.Bot):
         participants = gw['participants']
         msg_id = gw['msg_id']
         chl_id = gw['chl_id']
+        msg_req = gw.setdefault("msg_req", 0)
 
         if i.user.id in participants:
             return await i.respond("You already joined this giveaway!", ephemeral=True)
-
+        if msg_req > self.get_user_info(i.user.id)['daily_messages']:
+            return await i.respond(f"You dont have enough daily messages: needs {msg_req}", ephemeral=True)
         participants.append(i.user.id)
         await i.response.edit_message(
             view=uicord.state.uis['giveaway'].main(
@@ -176,15 +184,15 @@ class Bot(bridge.Bot):
     async def gw_reroll(self, i, gwid):
         active = self.db.setdefault("active_giveaways", {})
         if str(gwid) not in active:
-            return await i.respond("This giveaway doesnt exist!")
+            return await i.respond("This giveaway doesnt exist!", ephemeral=True)
         gw = active.setdefault(str(gwid), {})
 
         owner = gw['owner']
 
         if i.author.id != owner:
-            return await i.respond("You are not the owner of this giveaway event!") 
+            return await i.respond("You are not the owner of this giveaway event!", ephemeral=True) 
         if int(time.time())<gw['deadline']:
-            return await i.respond("The giveaway event hasn't ended yet!") 
+            return await i.respond("The giveaway event hasn't ended yet!", ephemeral=True) 
         winner = await self._end_giveaway(gw, gwid)
         await i.respond(f"Rerolled successfully!\nThe new winner is <@{winner}>")
     async def gw_comp(self, i, gwid, winner):
@@ -194,7 +202,7 @@ class Bot(bridge.Bot):
         owner = gw['owner']
 
         if i.user.id != owner:
-            return await i.respond("You are not the owner of this giveaway event!") 
+            return await i.respond("You are not the owner of this giveaway event!", ephemeral=True) 
         duration = gw['deadline']
         prize = gw['prize']
         whitelist = gw['whitelist']
