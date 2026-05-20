@@ -2,30 +2,35 @@ import uicord
 from uicord import *
 import time
 
-@main(owner_id, deadline, prize, whitelist, blacklist, participants, msg_id, chl_id, gwid=None,msg_req=0){
+@main(owner_id, deadline, prize, whitelist, blacklist, participants, msg_id, chl_id, msg_req, gwid=None){
 	gwid = uicord.state.bot.create_giveaway(
 		owner_id, deadline, prize, whitelist, blacklist, participants, msg_id, chl_id, gwid, msg_req
 	)
+	msg_req_text = None
+	if msg_req{
+		msg_req_text = Text(f"-# Daily Message Requirement: {msg_req}")
+	}
+	print(msg_req_text, msg_req)
 
 	res = View(
 		Text(f"## **{prize}**"),
 		Text(f" Hosted: <@{owner_id}>!"),
 		Separator(),
 		Text(f" Ends: <t:{deadline}:R> (<t:{deadline}:F>)"),
-		Text(f"### Press join below to participate:tada:"),
+		Text(f"### React below to participate:tada:"),
 		Separator(),
-		Text(f"-# Giveaway ID: {gwid}"),
-
-		ActionRow(
-			Button(
-				f"Join Giveaway | {len(participants)}",
-				id: uicord.serialize(
-					"giveaway_join",
-					gwid
-				),
-				gid: "join_button"
-			)
-		)
+		msg_req_text,
+		Text(f"-# Giveaway ID: {gwid}")
+		// ActionRow(
+		//	Button(
+		//		f"Join Giveaway | {len(participants)}",
+		//		id: uicord.serialize(
+		//			"giveaway_join",
+		//			gwid
+		//		),
+		//		gid: "join_button"
+		//	)
+		//)
 	)
 
 	-> res

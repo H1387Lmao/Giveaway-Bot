@@ -5,7 +5,9 @@ from discord.ext import bridge, tasks
 import re
 import json
 from pathlib import Path
-import random, time
+from datetime import datetime, timezone, timedelta
+import time
+import random
 
 class Bot(bridge.Bot):
     def __init__(self):
@@ -56,6 +58,49 @@ class Bot(bridge.Bot):
     async def before_status_loop(self):
         await self.wait_until_ready()
 
+    async def on_raw_reaction_add(self, payload):
+        if payload.user_id == self.user.id:
+            return
+
+        if str(payload.emoji) == "🎉":
+            await self.change_participant(
+                payload.user_id,
+                payload.message_id,
+                action="add"
+            )
+    
+    async def on_raw_reaction_remove(self, payload):
+        if payload.user_id == self.user.id:
+            return
+
+        if str(payload.emoji) == "🎉":
+            await self.change_participant(
+                payload.user_id,
+                payload.message_id,
+                action="remove"
+            )
+
+    async def change_participant(self, uid, msgid, action):
+        gws = list(self.db.setdefault("active_giveaways", {}).items())
+
+        for gid, gw in gws:
+            if gw['msg_id']==msgid:
+                break
+        else:
+            return
+        
+        stats = self.get_user_info(uid)
+        
+        if gw["msg_req"]>stats["daily_messages"]:
+            return
+        p = gw['participants']
+        if action=="add":
+            p.append(uid) if uid not in p else 0
+        else:
+            p.remove(uid) if uid in p else 0
+
+        self.flush_db()
+
     async def _end_giveaway(self, gw, gwid):
         owner = gw['owner']
         prize = gw['prize']
@@ -71,6 +116,8 @@ class Bot(bridge.Bot):
         elif participants:
             random.shuffle(participants)
             for picked in participants:
+                if picked == self.user.id:
+                    continue
                 if picked in blacklist:
                     continue
                 break
@@ -139,21 +186,42 @@ class Bot(bridge.Bot):
 
         self.flush_db()
 
-        return guild_db
+        return guild_db    
     async def on_message(self, message):
         if message.author.bot:
-            return
-
+            return                                    
+        
+        ltu = self.db.setdefault("last_time_updates", [0, 0, 0])
+        
         stats = self.get_user_info(message.author.id)
-
         stats['messages'] += 1
-        stats['daily_messages'] += 1
+        
+        now = datetime.now(timezone.utc)
+        today_midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        today_timestamp = int(today_midnight.timestamp())
+        
+        if today_timestamp > ltu[0]:
+            stats['daily_messages'] = 0
+            ltu[0] = today_timestamp
+            
+        monday_midnight = today_midnight - timedelta(days=today_midnight.weekday())
+        weekly_timestamp = int(monday_midnight.timestamp())
+        if weekly_timestamp > ltu[1]:
+            stats['weekly_messages'] = 0
+            ltu[1] = weekly_timestamp
+            
+        month_midnight = today_midnight.replace(day=1)
+        monthly_timestamp = int(month_midnight.timestamp())
+        if monthly_timestamp > ltu[2]:
+            stats['monthly_messages'] = 0
+            ltu[2] = monthly_timestamp
+    
+        stats['daily_messages'] += 1                          
         stats['weekly_messages'] += 1
         stats['monthly_messages'] += 1
-
-        self.flush_db()
-
-        await self.process_commands(message)
+        
+        self.flush_db()                               
+        await self.process_commands(message) # Use self.bot if inside a Cog
 
     async def gw_join(self, i, gid):
         active = self.db.setdefault("active_giveaways", {})

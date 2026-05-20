@@ -69,6 +69,10 @@ import re
 		await i.respond(f"Blacklist: {', '.join(map(lambda m: m.mention, member_names))}", ephemeral:True)
 	}
 
+	daily_requirement::interact(i) => {
+		await i.respond(f"Set requirement: {daily_requirement.picked}", ephemeral: True)
+	}
+
 	gw_button::interact(ctx) => {
 		blacks = black_listed.values
 		whites = white_listed.values
@@ -87,9 +91,10 @@ import re
 				[],
 				msg.id,
 				ctx.channel.id,
-				int(daily_requirement.values[0])
+				daily_requirement.picked || 0
 			)
 		)
+		await msg.add_reaction("🎉")
 	}
 
 	-> res
